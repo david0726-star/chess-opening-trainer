@@ -16,6 +16,7 @@ import {
 } from "@/lib/book";
 import { extendLines } from "@/lib/explorer";
 import { formatMoves } from "@/lib/progress";
+import { trapLine, trapsFor } from "@/lib/traps";
 import { saveOpening } from "@/lib/store";
 import type { SavedOpening, Side } from "@/lib/types";
 import { Spinner } from "./ui";
@@ -175,6 +176,8 @@ function OpeningDetail({
   const [replies, setReplies] = useState(true);
   const [lookups, setLookups] = useState<number | null>(null);
   const [lichessDown, setLichessDown] = useState(false);
+  const traps = useMemo(() => trapsFor(root.moves), [root]);
+  const [pickedTraps, setPickedTraps] = useState<Set<string>>(() => new Set(trapsFor(root.moves).map((t) => t.name)));
   const id = bookId(root.name);
   const already = existingIds.includes(id);
 
@@ -215,7 +218,10 @@ function OpeningDetail({
           videoId: id,
           title: `${root.eco} · from the opening book${length > 0 && !shortOnly ? " + master games" : ""}`,
           openingName: root.name,
-          lines: bookLines(lines, side),
+          lines: [
+            ...bookLines(lines, side),
+            ...traps.filter((t) => pickedTraps.has(t.name)).map((t, i) => trapLine(t, `t${Date.now().toString(36)}${i}`)),
+          ],
         }),
       );
     } catch {
@@ -288,6 +294,40 @@ function OpeningDetail({
         </div>
       )}
 
+      {traps.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="font-semibold text-zinc-200">🪤 Traps in this opening</h2>
+          {traps.map((t) => {
+            const yours = t.trapper === side;
+            return (
+              <label key={t.name} className="rounded-xl bg-zinc-900 border border-zinc-800 p-3 flex gap-3 items-start">
+                <input
+                  type="checkbox"
+                  checked={pickedTraps.has(t.name)}
+                  onChange={() => {
+                    const next = new Set(pickedTraps);
+                    if (next.has(t.name)) next.delete(t.name);
+                    else next.add(t.name);
+                    setPickedTraps(next);
+                  }}
+                  className="mt-1 h-5 w-5 accent-emerald-500 shrink-0"
+                />
+                <span className="flex flex-col gap-0.5 min-w-0">
+                  <span className="font-medium">
+                    {t.name}{" "}
+                    <span className={`text-xs ${yours ? "text-emerald-400" : "text-amber-400"}`}>
+                      {yours ? "· a trap you can set" : `· a trap set against you (practise it as ${t.trapper})`}
+                    </span>
+                  </span>
+                  <span className="text-xs text-zinc-400">{t.idea}</span>
+                  <span className="text-xs font-mono text-zinc-500">{formatMoves(t.moves)}</span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+
       <div className="rounded-xl border border-zinc-800 p-3 flex flex-col gap-2 text-sm">
         <label className="flex items-center justify-between gap-2">
           <span className="text-zinc-300">How far to learn each line</span>
@@ -345,7 +385,7 @@ function OpeningDetail({
           ? `Looking up master games… (${lookups})`
           : saving
             ? "Saving…"
-            : `Add to my library (${1 + picked.size} line${picked.size ? "s" : ""}${length > 0 && replies ? " + replies" : ""})`}
+            : `Add to my library (${1 + picked.size} line${picked.size ? "s" : ""}${length > 0 && replies ? " + replies" : ""}${pickedTraps.size ? ` + ${pickedTraps.size} trap${pickedTraps.size === 1 ? "" : "s"}` : ""})`}
       </button>
       {already && (
         <button onClick={() => onOpenExisting(id)} className="text-sm text-zinc-400 hover:text-white">

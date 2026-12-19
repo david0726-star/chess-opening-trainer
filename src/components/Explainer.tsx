@@ -43,7 +43,7 @@ export default function Explainer({ line, ply }: Props) {
       )}
       {note && (
         <p className="border-t border-zinc-800 pt-2">
-          <span className="text-zinc-500">Your note: </span>
+          <span className="text-zinc-500">Note: </span>
           {note}
         </p>
       )}

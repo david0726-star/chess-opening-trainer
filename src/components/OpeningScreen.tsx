@@ -10,6 +10,7 @@ type Props = {
   opening: SavedOpening;
   onStudy: (lineId: string, ply?: number) => void;
   onPractice: (lineId: string, startPly?: number) => void;
+  onOpponent: () => void;
   onDelete: () => void;
   onBack: () => void;
 };
@@ -46,7 +47,7 @@ function buildVariations(lines: OpeningLine[]): Variation[] {
   });
 }
 
-export default function OpeningScreen({ opening, onStudy, onPractice, onDelete, onBack }: Props) {
+export default function OpeningScreen({ opening, onStudy, onPractice, onOpponent, onDelete, onBack }: Props) {
   const player = useRef<PlayerHandle>(null);
   const variations = useMemo(() => buildVariations(opening.lines), [opening.lines]);
   const nextId = pickNextLine(opening);
@@ -88,6 +89,12 @@ export default function OpeningScreen({ opening, onStudy, onPractice, onDelete, 
           Practice my weakest line
         </button>
       )}
+      <button
+        onClick={onOpponent}
+        className="-mt-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 py-2.5 font-medium"
+      >
+        🎭 Play as the opponent: choose a variation
+      </button>
 
       <div className="flex flex-col gap-3">
         <h2 className="font-semibold text-zinc-300">

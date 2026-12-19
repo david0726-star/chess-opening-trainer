@@ -16,6 +16,7 @@ import AddScreen from "./AddScreen";
 import BrowseScreen from "./BrowseScreen";
 import LibraryScreen from "./LibraryScreen";
 import OpeningScreen from "./OpeningScreen";
+import OpponentScreen from "./OpponentScreen";
 import PracticeScreen from "./PracticeScreen";
 import StudyScreen from "./StudyScreen";
 import { Spinner } from "./ui";
@@ -26,7 +27,8 @@ type View =
   | { name: "browse" }
   | { name: "opening"; videoId: string }
   | { name: "practice"; videoId: string; lineId: string; startPly?: number }
-  | { name: "study"; videoId: string; lineId: string; ply?: number };
+  | { name: "study"; videoId: string; lineId: string; ply?: number }
+  | { name: "opponent"; videoId: string };
 
 export default function App() {
   if (!firebaseConfigured) return <SetupNotice />;
@@ -144,7 +146,7 @@ function Main({ user }: { user: User }) {
   }, []);
 
   const current =
-    view.name === "opening" || view.name === "practice" || view.name === "study"
+    view.name === "opening" || view.name === "practice" || view.name === "study" || view.name === "opponent"
       ? openings?.find((o) => o.videoId === view.videoId)
       : undefined;
 
@@ -183,6 +185,7 @@ function Main({ user }: { user: User }) {
         onBack={() => setView({ name: "library" })}
         onPractice={(lineId, startPly) => setView({ name: "practice", videoId: current.videoId, lineId, startPly })}
         onStudy={(lineId, ply) => setView({ name: "study", videoId: current.videoId, lineId, ply })}
+        onOpponent={() => setView({ name: "opponent", videoId: current.videoId })}
         onDelete={async () => {
           await deleteOpening(user.uid, current.videoId);
           setOpenings((list) => (list ?? []).filter((x) => x.videoId !== current.videoId));
@@ -200,6 +203,14 @@ function Main({ user }: { user: User }) {
         startPly={view.startPly ?? 0}
         onProgress={(lineId, p) => updateProgress(current.videoId, lineId, p)}
         onStudy={(lineId, ply) => setView({ name: "study", videoId: current.videoId, lineId, ply })}
+        onBack={() => setView({ name: "opening", videoId: current.videoId })}
+      />
+    );
+  else if (view.name === "opponent" && current)
+    content = (
+      <OpponentScreen
+        opening={current}
+        onPractice={(lineId) => setView({ name: "practice", videoId: current.videoId, lineId })}
         onBack={() => setView({ name: "opening", videoId: current.videoId })}
       />
     );
