@@ -126,11 +126,15 @@ export function guessSide(entry: BookEntry): Side {
   return "white";
 }
 
-export function bookLines(chosen: BookEntry[], side: Side): OpeningLine[] {
+/** Names for the chosen entries: the first is the main line. */
+export const namedLines = (chosen: BookEntry[]) =>
+  chosen.map((e, i) => ({ name: i === 0 ? "Main line" : shortName(e.name), moves: e.moves }));
+
+export function bookLines(chosen: { name: string; moves: string[] }[], side: Side): OpeningLine[] {
   const stamp = Date.now().toString(36);
   return chosen.map((e, i) => ({
     id: `b${stamp}${i}`,
-    name: i === 0 ? "Main line" : shortName(e.name),
+    name: e.name,
     side,
     moves: e.moves,
     moveNotes: e.moves.map(() => ""),

@@ -8,11 +8,13 @@ import {
   directVariations,
   guessSide,
   loadBook,
+  namedLines,
   searchBook,
   shortName,
   subVariations,
   type BookEntry,
 } from "@/lib/book";
+import { extendLines } from "@/lib/explorer";
 import { formatMoves } from "@/lib/progress";
 import { saveOpening } from "@/lib/store";
 import type { SavedOpening, Side } from "@/lib/types";
@@ -168,6 +170,11 @@ function OpeningDetail({
   const [side, setSide] = useState<Side>(() => guessSide(root));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** How far to play each line: 0 = only the moves that name it, else full moves. */
+  const [length, setLength] = useState(10);
+  const [replies, setReplies] = useState(true);
+  const [lookups, setLookups] = useState<number | null>(null);
+  const [lichessDown, setLichessDown] = useState(false);
   const id = bookId(root.name);
   const already = existingIds.includes(id);
 
@@ -178,18 +185,37 @@ function OpeningDetail({
     setPicked(next);
   }
 
-  async function save() {
+  async function save(shortOnly = false) {
     if (already && !confirm("This opening is already in your library. Replace it? Its progress will reset.")) return;
     setSaving(true);
     setError(null);
-    const chosen = [root, ...children.filter((c) => picked.has(c.name))];
+    setLichessDown(false);
+    const chosen = namedLines([root, ...children.filter((c) => picked.has(c.name))]);
+    let lines = chosen;
+    if (length > 0 && !shortOnly) {
+      setLookups(0);
+      try {
+        lines = await extendLines(chosen, side, {
+          maxPly: length * 2,
+          minGames: 25,
+          repliesPerLine: replies ? 2 : 0,
+          onProgress: setLookups,
+        });
+      } catch {
+        setLookups(null);
+        setSaving(false);
+        setLichessDown(true);
+        return;
+      }
+      setLookups(null);
+    }
     try {
       onSaved(
         await saveOpening(user.uid, {
           videoId: id,
-          title: `${root.eco} · from the opening book`,
+          title: `${root.eco} · from the opening book${length > 0 && !shortOnly ? " + master games" : ""}`,
           openingName: root.name,
-          lines: bookLines(chosen, side),
+          lines: bookLines(lines, side),
         }),
       );
     } catch {
@@ -262,13 +288,64 @@ function OpeningDetail({
         </div>
       )}
 
+      <div className="rounded-xl border border-zinc-800 p-3 flex flex-col gap-2 text-sm">
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-zinc-300">How far to learn each line</span>
+          <select
+            value={length}
+            onChange={(e) => setLength(Number(e.target.value))}
+            disabled={saving}
+            className="rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1.5"
+          >
+            <option value={0}>Only the named moves</option>
+            <option value={8}>To move 8</option>
+            <option value={10}>To move 10</option>
+            <option value={12}>To move 12</option>
+            <option value={15}>To move 15</option>
+          </select>
+        </label>
+        {length > 0 && (
+          <>
+            <label className="flex items-start gap-2 text-zinc-300">
+              <input
+                type="checkbox"
+                checked={replies}
+                onChange={(e) => setReplies(e.target.checked)}
+                disabled={saving}
+                className="mt-0.5 h-4 w-4 accent-emerald-500"
+              />
+              <span>Also learn what to play against the opponent&apos;s other common replies</span>
+            </label>
+            <p className="text-xs text-zinc-500">
+              The moves after the opening&apos;s name are the ones masters play most often (from the Lichess masters
+              database). Looking them up takes about 10 seconds per line.
+            </p>
+          </>
+        )}
+      </div>
+
       {error && <p className="text-sm text-rose-400">{error}</p>}
+      {lichessDown && (
+        <div className="rounded-xl border border-amber-700 p-3 text-sm flex flex-col gap-2">
+          <p className="text-amber-400">
+            Couldn&apos;t reach the Lichess masters database, or it&apos;s busy. Try again in a minute, or save the short lines
+            now.
+          </p>
+          <button onClick={() => save(true)} className="self-start rounded-lg bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5">
+            Save the short lines
+          </button>
+        </div>
+      )}
       <button
-        onClick={save}
+        onClick={() => save()}
         disabled={saving}
         className="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 py-3 text-lg font-semibold"
       >
-        {saving ? "Saving…" : `Add to my library (${1 + picked.size} line${picked.size ? "s" : ""})`}
+        {lookups != null
+          ? `Looking up master games… (${lookups})`
+          : saving
+            ? "Saving…"
+            : `Add to my library (${1 + picked.size} line${picked.size ? "s" : ""}${length > 0 && replies ? " + replies" : ""})`}
       </button>
       {already && (
         <button onClick={() => onOpenExisting(id)} className="text-sm text-zinc-400 hover:text-white">
