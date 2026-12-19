@@ -209,7 +209,13 @@ function Main({ user }: { user: User }) {
   else if (view.name === "opponent" && current)
     content = (
       <OpponentScreen
+        user={user}
         opening={current}
+        onLineAdded={(line) =>
+          setOpenings((list) =>
+            (list ?? []).map((o) => (o.videoId === current.videoId ? { ...o, lines: [...o.lines, line] } : o)),
+          )
+        }
         onPractice={(lineId) => setView({ name: "practice", videoId: current.videoId, lineId })}
         onBack={() => setView({ name: "opening", videoId: current.videoId })}
       />

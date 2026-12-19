@@ -93,7 +93,7 @@ export default function OpeningScreen({ opening, onStudy, onPractice, onOpponent
         onClick={onOpponent}
         className="-mt-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 py-2.5 font-medium"
       >
-        🎭 Play as the opponent: choose a variation
+        🎭 Play as the opponent: play any move
       </button>
 
       <div className="flex flex-col gap-3">

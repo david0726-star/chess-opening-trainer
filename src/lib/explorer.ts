@@ -50,6 +50,30 @@ function toUci(sans: string[]): string[] | null {
   return out;
 }
 
+/** The moves masters played in this position, most played first, with game counts. */
+export async function masterMoves(sans: string[]): Promise<{ san: string; games: number }[]> {
+  const uci = toUci(sans);
+  if (!uci) return [];
+  const moves = await topMoves(uci);
+  return moves.map((m) => ({ san: m.san, games: games(m) }));
+}
+
+/** Lichess cloud engine's best move, if it has analysed this position (common positions only). */
+export async function engineMove(sans: string[]): Promise<string | null> {
+  const g = new Chess();
+  for (const s of sans) g.move(s);
+  const res = await fetch(`https://lichess.org/api/cloud-eval?fen=${encodeURIComponent(g.fen())}&multiPv=1`);
+  if (!res.ok) return null;
+  const data = (await res.json()) as { pvs?: { moves: string }[] };
+  const uci = data.pvs?.[0]?.moves.split(" ")[0];
+  if (!uci) return null;
+  try {
+    return g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined }).san;
+  } catch {
+    return null;
+  }
+}
+
 export type ExtendOptions = {
   /** Stop at this many plies (24 = move 12). */
   maxPly: number;
