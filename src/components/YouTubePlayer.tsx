@@ -1,4 +1,5 @@
 "use client";
+import { isBookId } from "@/lib/book";
 // A YouTube player the app can control: read the current time and jump to a moment.
 import { useEffect, useImperativeHandle, useRef } from "react";
 
@@ -56,7 +57,12 @@ export type PlayerHandle = {
 /** How many seconds before a recorded moment to start playing. */
 const LEAD_IN = 3;
 
-export default function YouTubePlayer({ videoId, ref }: { videoId: string; ref?: React.Ref<PlayerHandle> }) {
+/** Openings from the opening book have no video, so nothing is shown for them. */
+export default function YouTubePlayer(props: { videoId: string; ref?: React.Ref<PlayerHandle> }) {
+  return isBookId(props.videoId) ? null : <VideoPlayer {...props} />;
+}
+
+function VideoPlayer({ videoId, ref }: { videoId: string; ref?: React.Ref<PlayerHandle> }) {
   const holder = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const ready = useRef(false);

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isBookId } from "@/lib/book";
 import { getProgress, openingMastery, pickNextLine } from "@/lib/progress";
 import type { OpeningLine, SavedOpening } from "@/lib/types";
 import { MasteryDots } from "./ui";
@@ -89,8 +90,14 @@ export default function OpeningScreen({ opening, onStudy, onPractice, onDelete, 
       )}
 
       <div className="flex flex-col gap-3">
-        <h2 className="font-semibold text-zinc-300">Variations in this video ({variations.length})</h2>
-        <p className="text-xs text-zinc-500 -mt-2">Pick the one you want to work on, in the order the video covers them.</p>
+        <h2 className="font-semibold text-zinc-300">
+          {isBookId(opening.videoId) ? "Variations" : "Variations in this video"} ({variations.length})
+        </h2>
+        <p className="text-xs text-zinc-500 -mt-2">
+          {isBookId(opening.videoId)
+            ? "Pick the one you want to work on. Study shows each move with an explanation."
+            : "Pick the one you want to work on, in the order the video covers them."}
+        </p>
 
         {variations.map(({ line, branchPly, startTime }) => {
           const p = getProgress(opening, line.id);

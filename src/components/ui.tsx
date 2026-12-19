@@ -1,4 +1,5 @@
 "use client";
+import { isBookId } from "@/lib/book";
 import type { SavedOpening } from "@/lib/types";
 
 export function MasteryDots({ value }: { value: number }) {
@@ -24,7 +25,7 @@ export function VariationPicker({
   const count = opening.lines.length;
   return (
     <label className="flex flex-col gap-1 text-sm text-zinc-400">
-      Variation ({count} in this video)
+      Variation ({count}{isBookId(opening.videoId) ? "" : " in this video"})
       <select
         value={lineId}
         onChange={(e) => onChange(e.target.value)}

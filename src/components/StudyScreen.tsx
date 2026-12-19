@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { isBookId } from "@/lib/book";
 import type { SavedOpening } from "@/lib/types";
 import Explainer from "./Explainer";
 import { VariationPicker } from "./ui";
@@ -65,7 +66,7 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start [grid-template-areas:'video''board''side'] lg:[grid-template-areas:'board_video''board_side']">
         <div className="[grid-area:video] flex flex-col gap-2">
           <YouTubePlayer videoId={opening.videoId} ref={player} />
-          {hasTimes ? (
+          {isBookId(opening.videoId) ? null : hasTimes ? (
             <label className="flex items-center gap-2 text-xs text-zinc-400">
               <input type="checkbox" checked={followVideo} onChange={(e) => setFollowVideo(e.target.checked)} />
               Jump the video to each move as I step through

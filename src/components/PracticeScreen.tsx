@@ -6,6 +6,7 @@ import { saveLineProgress } from "@/lib/store";
 import type { LineProgress, SavedOpening } from "@/lib/types";
 import Explainer from "./Explainer";
 import PracticeBoard from "./PracticeBoard";
+import { isBookId } from "@/lib/book";
 import { MasteryDots, VariationPicker } from "./ui";
 import YouTubePlayer, { formatTime, type PlayerHandle } from "./YouTubePlayer";
 
@@ -183,8 +184,8 @@ export default function PracticeScreen({
             ) : (
               !done && (
                 <p className="rounded-xl border border-dashed border-zinc-700 p-3 text-sm text-zinc-400">
-                  Play your move from memory. Stuck? Tap <b>Show move</b> to see the arrow, the explanation and the
-                  part of the video where it&apos;s played.
+                  Play your move from memory. Stuck? Tap <b>Show move</b> to see the arrow and the explanation
+                  {isBookId(opening.videoId) ? "." : ", and the part of the video where it’s played."}
                 </p>
               )
             )}

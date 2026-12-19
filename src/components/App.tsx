@@ -13,6 +13,7 @@ import { auth, firebaseConfigured } from "@/lib/firebase";
 import { deleteOpening, listOpenings } from "@/lib/store";
 import type { LineProgress, SavedOpening } from "@/lib/types";
 import AddScreen from "./AddScreen";
+import BrowseScreen from "./BrowseScreen";
 import LibraryScreen from "./LibraryScreen";
 import OpeningScreen from "./OpeningScreen";
 import PracticeScreen from "./PracticeScreen";
@@ -22,6 +23,7 @@ import { Spinner } from "./ui";
 type View =
   | { name: "library" }
   | { name: "add" }
+  | { name: "browse" }
   | { name: "opening"; videoId: string }
   | { name: "practice"; videoId: string; lineId: string; startPly?: number }
   | { name: "study"; videoId: string; lineId: string; ply?: number };
@@ -161,6 +163,19 @@ function Main({ user }: { user: User }) {
         }}
       />
     );
+  else if (view.name === "browse")
+    content = (
+      <BrowseScreen
+        user={user}
+        existingIds={openings.map((o) => o.videoId)}
+        onBack={() => setView({ name: "library" })}
+        onOpenExisting={(videoId) => setView({ name: "opening", videoId })}
+        onSaved={(o) => {
+          setOpenings((list) => [o, ...(list ?? []).filter((x) => x.videoId !== o.videoId)]);
+          setView({ name: "opening", videoId: o.videoId });
+        }}
+      />
+    );
   else if (view.name === "opening" && current)
     content = (
       <OpeningScreen
@@ -204,6 +219,7 @@ function Main({ user }: { user: User }) {
       <LibraryScreen
         openings={openings}
         onAdd={() => setView({ name: "add" })}
+        onBrowse={() => setView({ name: "browse" })}
         onOpen={(videoId) => setView({ name: "opening", videoId })}
       />
     );
@@ -211,7 +227,7 @@ function Main({ user }: { user: User }) {
   return (
     <div
       className={`mx-auto w-full px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))] ${
-        view.name === "library" || view.name === "opening" ? "max-w-xl" : "max-w-5xl"
+        view.name === "library" || view.name === "opening" || view.name === "browse" ? "max-w-xl" : "max-w-5xl"
       }`}
     >
       <header className="flex items-center justify-between py-3 mb-2">
