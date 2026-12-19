@@ -232,15 +232,14 @@ export default function OpponentScreen({ user, opening, onPractice, onLineAdded,
     : [];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 min-w-0">
       <button onClick={onBack} className="self-start text-zinc-400 hover:text-white text-sm">
         ← {opening.openingName}
       </button>
       <div>
-        <h1 className="text-xl font-bold">🎭 Play as the opponent</h1>
-        <p className="text-sm text-zinc-400 mt-1">
-          Play any {opponent} move. The app answers with your {mySide} move from your lines, or, outside them, with what
-          masters play most.
+        <h1 className="text-lg font-bold">🎭 Play as the opponent</h1>
+        <p className="text-xs text-zinc-400 mt-0.5">
+          Play any {opponent} move. The app answers as {mySide}.
         </p>
       </div>
 
@@ -265,8 +264,8 @@ export default function OpponentScreen({ user, opening, onPractice, onLineAdded,
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <div className="flex flex-col gap-2">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-start min-w-0">
+        <div className="flex flex-col gap-2 min-w-0 w-full max-w-[min(100%,calc(100dvh-16rem))] mx-auto lg:max-w-none">
           <MoveInputBoard
             fen={fen}
             orientation={opponent}
@@ -276,9 +275,9 @@ export default function OpponentScreen({ user, opening, onPractice, onLineAdded,
             lastMove={lastMove}
             flash={flash}
           />
-          <div className="flex items-center justify-between text-sm min-h-9">
-            <span className="text-zinc-400">{status}</span>
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-zinc-400 min-w-0">{status}</span>
+            <div className="flex gap-2 shrink-0">
               <button onClick={undo} disabled={!moves.length} className="rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-30 px-3 py-1.5">
                 ↶ Back
               </button>
@@ -292,7 +291,7 @@ export default function OpponentScreen({ user, opening, onPractice, onLineAdded,
           </p>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 min-w-0">
           {endedLine && pausedAtEnd && (
             <div className="rounded-xl bg-zinc-900 border border-emerald-800 p-4 flex flex-col gap-3">
               <p className="font-semibold">You reached the end of: {endedLine.name}</p>
@@ -311,28 +310,27 @@ export default function OpponentScreen({ user, opening, onPractice, onLineAdded,
 
           {!over && turn === opponent && (
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-zinc-200">
-                {opponent[0].toUpperCase() + opponent.slice(1)} to move: tap a suggestion or play any move on the board
+              <p className="text-xs text-zinc-400">
+                Tap a move or play any move on the board. <span className="text-emerald-400">Green</span> = in your lines,{" "}
+                <span className="text-orange-400">orange</span> = popular with masters (% of games).
               </p>
-              {choices.map((c) => (
-                <button
-                  key={c.san}
-                  onClick={() => play(c.san)}
-                  className={`text-left rounded-xl bg-zinc-900 border p-3 flex flex-col gap-0.5 ${
-                    c.lines.length ? "border-emerald-900 hover:border-emerald-500" : "border-zinc-800 hover:border-orange-500"
-                  }`}
-                >
-                  <span className="font-mono font-semibold">
+              <div className="flex flex-wrap gap-2">
+                {choices.map((c) => (
+                  <button
+                    key={c.san}
+                    onClick={() => play(c.san)}
+                    title={c.lines.length ? c.lines.map((l) => l.name).join(", ") : undefined}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-mono font-semibold ${
+                      c.lines.length
+                        ? "bg-emerald-950 border-emerald-700 hover:border-emerald-400"
+                        : "bg-zinc-900 border-orange-800 hover:border-orange-400"
+                    }`}
+                  >
                     {label(ply, c.san)}
-                    {c.share != null && <span className="ml-2 text-xs font-sans font-normal text-zinc-500">{c.share}% of master games</span>}
-                  </span>
-                  <span className="text-xs text-zinc-400 truncate">
-                    {c.lines.length
-                      ? `In your lines: ${c.lines.map((l) => l.name).join(", ")}`
-                      : "Not in your lines: see how to answer it"}
-                  </span>
-                </button>
-              ))}
+                    {c.share != null && <span className="ml-1.5 text-xs font-sans font-normal text-zinc-400">{c.share}%</span>}
+                  </button>
+                ))}
+              </div>
               {!choices.length && mastersHere?.key === key && (
                 <p className="text-xs text-zinc-500">No suggestions here. Play any move on the board.</p>
               )}

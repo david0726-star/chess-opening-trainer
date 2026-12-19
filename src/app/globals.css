@@ -22,6 +22,9 @@
 html {
   color-scheme: dark;
   -webkit-tap-highlight-color: transparent;
+  /* Tapping a piece then a square quickly is a double-tap: stop Safari zooming in on it. Pinch zoom still works. */
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -29,6 +32,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
   overscroll-behavior-y: none;
+  overflow-x: hidden;
 }
 
 button {
