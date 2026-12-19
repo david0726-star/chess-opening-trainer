@@ -3,6 +3,7 @@
 // phrases, keeps only legal moves, and when a move only makes sense from an earlier
 // position, treats it as a new variation branching off there.
 import { Chess, type PieceSymbol, type Square } from "chess.js";
+import { normalizeChinese } from "./chinese";
 import { positionKey } from "./coach";
 import { addMove, depth, newRoot, treeToLines, type FoundLine, type TreeNode } from "./moveTree";
 
@@ -65,7 +66,7 @@ type Mention = {
 function toWords(captions: Caption[]): Word[] {
   const words: Word[] = [];
   for (const c of captions) {
-    const clean = c.text
+    const clean = normalizeChinese(c.text)
       .toLowerCase()
       .replace(/[’`]/g, "'")
       .replace(/\b0-0-0\b/g, "o-o-o")

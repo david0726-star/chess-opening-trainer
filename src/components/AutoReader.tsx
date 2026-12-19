@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { toOpeningLines, findLines, variationName, type AutoSource } from "@/lib/autoLines";
+import { hasChinese } from "@/lib/chinese";
 import { detectOpening } from "@/lib/coach";
 import { parsePastedTranscript } from "@/lib/transcript";
 import type { FoundLine } from "@/lib/moveTree";
 import { formatMoves } from "@/lib/progress";
 import type { OpeningLine, Side } from "@/lib/types";
 import { loadOpenings, useOpenings } from "@/lib/useOpenings";
+import Listener from "./Listener";
 import YouTubePlayer, { formatTime, type PlayerHandle } from "./YouTubePlayer";
 import { Spinner } from "./ui";
 
@@ -27,6 +29,7 @@ const SOURCE_TEXT: Record<AutoSource, string> = {
   description: "Found these moves written in the video's description.",
   captions: "Read these moves from what the narrator says in the video.",
   transcript: "Read these moves from the transcript you pasted.",
+  listening: "Read these moves from what the app heard through the microphone.",
 };
 
 export default function AutoReader({ video, saving, error, onSave, onEditByHand, onBack }: Props) {
@@ -39,6 +42,7 @@ export default function AutoReader({ video, saving, error, onSave, onEditByHand,
   const [openingName, setOpeningName] = useState(video.title);
   const [showPaste, setShowPaste] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [showListen, setShowListen] = useState(false);
   const playerRef = useRef<PlayerHandle>(null);
   const openings = useOpenings();
 
@@ -87,6 +91,13 @@ export default function AutoReader({ video, saving, error, onSave, onEditByHand,
     setShowPaste(false);
   }
 
+  function readHeard(captions: { start: number; text: string }[]) {
+    setProblem(null);
+    show(findLines({ captions, pasted: true, listened: true }, openings), openings);
+    setShowListen(false);
+    setShowPaste(false);
+  }
+
   const lines = (): OpeningLine[] =>
     toOpeningLines(found, side).map((l, i) => ({ ...l, name: names[i]?.trim() || l.name, side }));
 
@@ -111,8 +122,17 @@ export default function AutoReader({ video, saving, error, onSave, onEditByHand,
 
           {status === "nothing" && !showPaste && (
             <p className="text-sm text-zinc-300">
-              I couldn&apos;t find any moves in this video. You can paste its transcript, or add the moves by hand.
+              I couldn&apos;t find any moves in this video. You can listen to it with the microphone, paste its
+              transcript, or add the moves by hand.
             </p>
+          )}
+
+          {(showPaste || showListen || status === "nothing") && (
+            <Listener
+              videoTime={() => playerRef.current?.currentTime() ?? null}
+              defaultLang={hasChinese(video.title) ? "zh-CN" : "en-US"}
+              onDone={readHeard}
+            />
           )}
 
           {showPaste && (
@@ -141,7 +161,7 @@ export default function AutoReader({ video, saving, error, onSave, onEditByHand,
           {status === "done" && (
             <>
               {source && <p className="text-sm text-emerald-400">✓ {SOURCE_TEXT[source]}</p>}
-              {(source === "captions" || source === "transcript") && (
+              {(source === "captions" || source === "transcript" || source === "listening") && (
                 <p className="text-xs text-zinc-400">
                   Reading speech isn&apos;t perfect. Check each variation with <b>▶ Watch</b>, remove any that look
                   wrong with ✕, or tap <b>Fix by hand</b> to correct moves on a board.
@@ -228,6 +248,11 @@ export default function AutoReader({ video, saving, error, onSave, onEditByHand,
               {!showPaste && (source === "captions" || source === "description") && (
                 <button onClick={() => setShowPaste(true)} className="text-sm text-zinc-400 hover:text-white">
                   Results look wrong? Paste the transcript instead
+                </button>
+              )}
+              {!showPaste && !showListen && (
+                <button onClick={() => setShowListen(true)} className="text-sm text-zinc-400 hover:text-white">
+                  🎤 Missing moves? Listen to the video instead
                 </button>
               )}
             </>

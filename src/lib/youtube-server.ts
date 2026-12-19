@@ -20,67 +20,112 @@ const HEADERS = {
   "Accept-Language": "en-US,en;q=0.9",
 };
 
+// YouTube's player API, asked as different YouTube apps. From hosting servers YouTube
+// often refuses one app but answers another, so each is tried in turn.
+const PLAYER_CLIENTS = [
+  { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" },
+  { clientName: "IOS", clientVersion: "20.10.4", deviceModel: "iPhone16,2", ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)" },
+  { clientName: "TVHTML5_SIMPLY_EMBEDDED_PLAYER", clientVersion: "2.0", ua: HEADERS["User-Agent"], embed: true },
+  { clientName: "WEB_EMBEDDED_PLAYER", clientVersion: "1.20250310.01.00", ua: HEADERS["User-Agent"], embed: true },
+  { clientName: "MWEB", clientVersion: "2.20250311.03.00", ua: HEADERS["User-Agent"] },
+];
+
+type PlayerData = { title: string; description: string; tracks: CaptionTrack[] };
+
+async function askPlayer(videoId: string, apiKey: string | undefined, c: (typeof PLAYER_CLIENTS)[number]): Promise<PlayerData | null> {
+  const { ua, embed, ...client } = c;
+  const res = await fetch(`https://www.youtube.com/youtubei/v1/player?prettyPrint=false${apiKey ? `&key=${apiKey}` : ""}`, {
+    method: "POST",
+    headers: { "User-Agent": ua, "Accept-Language": HEADERS["Accept-Language"], "Content-Type": "application/json" },
+    body: JSON.stringify({
+      context: { client: { ...client, hl: "en", gl: "US" }, ...(embed ? { thirdParty: { embedUrl: "https://www.youtube.com/" } } : {}) },
+      videoId,
+      contentCheckOk: true,
+      racyCheckOk: true,
+    }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data?.videoDetails) return null;
+  return {
+    title: data.videoDetails.title ?? "",
+    description: data.videoDetails.shortDescription ?? "",
+    tracks: data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [],
+  };
+}
+
+async function downloadCaptions(tracks: CaptionTrack[], ua: string): Promise<CaptionLine[] | null> {
+  const pick =
+    tracks.find((t) => t.languageCode.startsWith("en") && t.kind !== "asr") ??
+    tracks.find((t) => t.languageCode.startsWith("en")) ??
+    tracks[0];
+  const res = await fetch(pick.baseUrl.replace(/&fmt=[^&]*/, ""), {
+    headers: { "User-Agent": ua, "Accept-Language": HEADERS["Accept-Language"] },
+  });
+  if (!res.ok) return null;
+  const lines = parseCaptionXml(await res.text());
+  return lines.length ? lines : null;
+}
+
 export async function getVideoInfo(videoId: string): Promise<VideoInfo> {
-  const page = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, { headers: HEADERS });
-  const html = await page.text();
+  let html = "";
+  try {
+    const page = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, { headers: HEADERS });
+    html = await page.text();
+  } catch {
+    // the player API below can work without the page
+  }
 
   let title = "";
   let description = "";
-  let tracks: CaptionTrack[] = [];
+  let sawTracks = false;
+  let downloadFailed = false;
 
-  // Ask the player API as the Android app: it usually returns caption links that work without extra tokens.
   const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
-  if (apiKey) {
+  for (const c of PLAYER_CLIENTS) {
+    let data: PlayerData | null = null;
     try {
-      const res = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${apiKey}`, {
-        method: "POST",
-        headers: { ...HEADERS, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", hl: "en" } },
-          videoId,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        title = data?.videoDetails?.title ?? "";
-        description = data?.videoDetails?.shortDescription ?? "";
-        tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-      }
+      data = await askPlayer(videoId, apiKey, c);
     } catch {
-      // fall back to the page itself
+      continue;
     }
+    if (!data) continue;
+    title ||= data.title;
+    description ||= data.description;
+    if (!data.tracks.length) continue;
+    sawTracks = true;
+    try {
+      const captions = await downloadCaptions(data.tracks, c.ua);
+      if (captions) return { title, description, captions, captionError: null };
+    } catch {
+      // try the next app
+    }
+    downloadFailed = true;
   }
 
-  // Fallback: the data embedded in the watch page.
+  // Last try: the data embedded in the watch page.
   const embedded = extractJson(html, "ytInitialPlayerResponse = ");
   if (embedded) {
     title ||= embedded?.videoDetails?.title ?? "";
     description ||= embedded?.videoDetails?.shortDescription ?? "";
-    if (!tracks.length) tracks = embedded?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-  }
-
-  let captions: CaptionLine[] | null = null;
-  let captionError: string | null = null;
-  if (!tracks.length) {
-    captionError = "This video has no captions.";
-  } else {
-    const pick =
-      tracks.find((t) => t.languageCode.startsWith("en") && t.kind !== "asr") ??
-      tracks.find((t) => t.languageCode.startsWith("en")) ??
-      tracks[0];
-    try {
-      const res = await fetch(pick.baseUrl.replace(/&fmt=[^&]*/, ""), { headers: HEADERS });
-      captions = res.ok ? parseCaptionXml(await res.text()) : null;
-      if (!captions?.length) {
-        captions = null;
-        captionError = "YouTube didn't send the captions.";
+    const tracks: CaptionTrack[] = embedded?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    if (tracks.length) {
+      sawTracks = true;
+      try {
+        const captions = await downloadCaptions(tracks, HEADERS["User-Agent"]);
+        if (captions) return { title, description, captions, captionError: null };
+      } catch {
+        // fall through
       }
-    } catch {
-      captionError = "Couldn't download the captions.";
+      downloadFailed = true;
     }
   }
 
-  return { title, description, captions, captionError };
+  let captionError: string;
+  if (!title) captionError = "YouTube blocked the app from reading this video. Paste the transcript instead.";
+  else if (sawTracks && downloadFailed) captionError = "YouTube didn't send the captions.";
+  else captionError = "This video has no captions.";
+  return { title, description, captions: null, captionError };
 }
 
 /** Reads the JSON object that starts right after `marker` in a page. */

@@ -5,12 +5,12 @@ import { variationName, type FoundLine } from "./moveTree";
 import { findMoveTextIn, linesFromPgn } from "./pgn";
 import type { OpeningLine, Side } from "./types";
 
-export type AutoSource = "lichess" | "description" | "captions" | "transcript";
+export type AutoSource = "lichess" | "description" | "captions" | "transcript" | "listening";
 
 export type AutoResult = { lines: FoundLine[]; source: AutoSource | null };
 
 export function findLines(
-  input: { pgn?: string | null; description?: string; captions?: Caption[] | null; pasted?: boolean },
+  input: { pgn?: string | null; description?: string; captions?: Caption[] | null; pasted?: boolean; listened?: boolean },
   book: Record<string, string> | null,
 ): AutoResult {
   if (input.pgn) {
@@ -20,7 +20,7 @@ export function findLines(
   const written = findMoveTextIn(input.description ?? "").flatMap((t) => linesFromPgn(t));
   if (input.captions?.length) {
     const lines = linesFromCaptions(input.captions, book, written.map((l) => l.moves));
-    if (lines.length) return { lines, source: input.pasted ? "transcript" : "captions" };
+    if (lines.length) return { lines, source: input.listened ? "listening" : input.pasted ? "transcript" : "captions" };
   }
   if (written.length) return { lines: written, source: "description" };
   return { lines: [], source: null };
