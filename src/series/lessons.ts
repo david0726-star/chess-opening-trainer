@@ -5,5 +5,6 @@ import l2 from "./ehqChfO5o00.json";
 import l3 from "./8B6fKay7hwU.json";
 import l4 from "./6kEIjYBOkDU.json";
 import l5 from "./nWmhpDDwdQ0.json";
+import l6 from "./jHDFAptutPI.json";
 
-export const lessons = [l0, l1, l2, l3, l4, l5];
+export const lessons = [l0, l1, l2, l3, l4, l5, l6];
