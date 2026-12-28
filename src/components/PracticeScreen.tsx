@@ -121,7 +121,10 @@ export default function PracticeScreen({
         onComplete={handleComplete}
         renderSide={({ ply, hintVisible, done }) => (
           <>
-            <YouTubePlayer videoId={opening.videoId} ref={player} />
+            {/* Below the notes on phones, above them on wide screens. */}
+            <div className="order-last lg:order-none empty:hidden">
+              <YouTubePlayer videoId={opening.videoId} ref={player} />
+            </div>
 
             {done && result ? (
               <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-4 flex flex-col gap-3">
@@ -174,7 +177,7 @@ export default function PracticeScreen({
                 <Explainer line={line} ply={ply} />
                 {times[ply] != null && (
                   <button
-                    onClick={() => player.current?.playFrom(times[ply]!)}
+                    onClick={() => player.current?.watchFrom(times[ply]!)}
                     className="self-start rounded-lg bg-zinc-800 hover:bg-zinc-700 px-4 py-2 text-sm"
                   >
                     ▶ Watch this part ({formatTime(times[ply]!)})

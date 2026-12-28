@@ -52,6 +52,8 @@ export type PlayerHandle = {
   currentTime(): number | null;
   /** Jumps to a moment (a few seconds early, so you hear the lead-up) and plays. */
   playFrom(seconds: number): void;
+  /** Same, and scrolls the video into view (on phones it sits below the notes). */
+  watchFrom(seconds: number): void;
 };
 
 /** How many seconds before a recorded moment to start playing. */
@@ -103,6 +105,10 @@ function VideoPlayer({ videoId, ref }: { videoId: string; ref?: React.Ref<Player
   }, [videoId]);
 
   useImperativeHandle(ref, () => ({
+    watchFrom(seconds: number) {
+      holder.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      this.playFrom(seconds);
+    },
     currentTime() {
       if (!ready.current || !player.current) return null;
       const t = player.current.getCurrentTime();

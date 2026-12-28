@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isBookId } from "@/lib/book";
 import type { SavedOpening } from "@/lib/types";
 import Explainer from "./Explainer";
@@ -21,7 +21,9 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
   const line = opening.lines.find((l) => l.id === currentLineId) ?? opening.lines[0];
   const total = line.moves.length;
   const [ply, setPly] = useState(Math.min(initialPly, total));
-  const [followVideo, setFollowVideo] = useState(true);
+  // On phones the video is below the notes, so it only follows along if the user asks for it.
+  const [followVideo, setFollowVideo] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
+  const moveList = useRef<HTMLDivElement>(null);
   const player = useRef<PlayerHandle>(null);
   const times = line.moveTimes ?? [];
   const hasTimes = times.some((t) => t != null);
@@ -31,6 +33,13 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
   const prev = ply > 0 ? moveSquares(fenAfter(line.moves, ply - 1), line.moves[ply - 1]) : null;
   const nextIsYours = (ply % 2 === 0 ? "white" : "black") === line.side;
   const timeHere = ply < total ? times[ply] : null;
+
+  // Keep the current move visible in the list without scrolling the page.
+  useEffect(() => {
+    const list = moveList.current;
+    const here = list?.children[Math.min(ply, total - 1)] as HTMLElement | undefined;
+    if (list && here) list.scrollTop = here.offsetTop - list.clientHeight / 2 + here.offsetHeight / 2;
+  }, [ply, total, line.id]);
 
   function goTo(p: number) {
     const target = Math.max(0, Math.min(total, p));
@@ -63,7 +72,7 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
         }}
       />
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start [grid-template-areas:'video''board''side'] lg:[grid-template-areas:'board_video''board_side']">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start [grid-template-areas:'board''side''video'] lg:[grid-template-areas:'board_video''board_side']">
         <div className="[grid-area:video] flex flex-col gap-2">
           <YouTubePlayer videoId={opening.videoId} ref={player} />
           {isBookId(opening.videoId) ? null : hasTimes ? (
@@ -103,7 +112,7 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-1 text-sm font-mono">
+          <div ref={moveList} className="relative flex flex-wrap gap-1 text-sm font-mono max-h-20 overflow-y-auto lg:max-h-none">
             {line.moves.map((m, i) => (
               <button
                 key={i}
@@ -117,7 +126,7 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
               </button>
             ))}
           </div>
-          <p className="text-xs text-zinc-500">Tap any move to jump to that point.</p>
+          <p className="hidden lg:block text-xs text-zinc-500">Tap any move to jump to that point.</p>
         </div>
 
         <div className="[grid-area:side] flex flex-col gap-3">
@@ -133,7 +142,7 @@ export default function StudyScreen({ opening, lineId, initialPly = 0, onPractic
                 </button>
                 {timeHere != null && (
                   <button
-                    onClick={() => player.current?.playFrom(timeHere)}
+                    onClick={() => player.current?.watchFrom(timeHere)}
                     className="rounded-lg bg-zinc-800 hover:bg-zinc-700 px-4 py-2"
                   >
                     ▶ Watch this part ({formatTime(timeHere)})
