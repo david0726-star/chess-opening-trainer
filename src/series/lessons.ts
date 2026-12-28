@@ -2,5 +2,6 @@
 import l0 from "./jyHqqaxcTLQ.json";
 import l1 from "./Un8iqpE2Ri8.json";
 import l2 from "./ehqChfO5o00.json";
+import l3 from "./8B6fKay7hwU.json";
 
-export const lessons = [l0, l1, l2];
+export const lessons = [l0, l1, l2, l3];
