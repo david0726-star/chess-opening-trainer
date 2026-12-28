@@ -8,5 +8,6 @@ import l5 from "./nWmhpDDwdQ0.json";
 import l6 from "./jHDFAptutPI.json";
 import l7 from "./Z44kflQb-Sw.json";
 import l8 from "./LTVA-5GNOFU.json";
+import l9 from "./0Y1iLIP0L-U.json";
 
-export const lessons = [l0, l1, l2, l3, l4, l5, l6, l7, l8];
+export const lessons = [l0, l1, l2, l3, l4, l5, l6, l7, l8, l9];
