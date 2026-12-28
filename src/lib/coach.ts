@@ -1,14 +1,15 @@
 // The built-in coach: explains a move by looking at what it actually does on the
 // board (develops, attacks, defends, pins, castles...). No AI and no internet needed.
+// The explanations are in Traditional Chinese, with the same chess terms as the lesson notes.
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from "chess.js";
 
-const NAME: Record<PieceSymbol, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
+const NAME: Record<PieceSymbol, string> = { p: "兵", n: "馬", b: "象", r: "車", q: "后", k: "王" };
 const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const CENTRE: Square[] = ["d4", "e4", "d5", "e5"];
 const FILES = "abcdefgh";
 
 const other = (c: Color): Color => (c === "w" ? "b" : "w");
-const sideName = (c: Color) => (c === "w" ? "White" : "Black");
+const sideName = (c: Color) => (c === "w" ? "白方" : "黑方");
 
 /** The part of a FEN that identifies a position (used to look up opening names). */
 export const positionKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
@@ -42,7 +43,7 @@ function mobility(game: Chess | null, sq: Square): number {
 }
 
 const list = (items: string[]) =>
-  items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  items.length <= 1 ? items.join("") : `${items.slice(0, -1).join("、")} 和 ${items[items.length - 1]}`;
 
 /** Finds an enemy piece pinned by a bishop, rook or queen standing on `from`. */
 function findPin(game: Chess, from: Square, type: PieceSymbol, color: Color): string | null {
@@ -67,8 +68,8 @@ function findPin(game: Chess, from: Square, type: PieceSymbol, color: Color): st
       }
       if ((p.type === "k" || (p.type === "q" && first.type !== "q")) && VALUE[first.type] < VALUE[p.type]) {
         return p.type === "k"
-          ? `Pins the ${NAME[first.type]} on ${first.sq} to the king, so it isn't allowed to move.`
-          : `Pins the ${NAME[first.type]} on ${first.sq} to the queen behind it. If it moves, the queen is exposed.`;
+          ? `把 ${first.sq} 的${NAME[first.type]}牽制在王前面，不能離開這條線。`
+          : `牽制 ${first.sq} 的${NAME[first.type]}，它的後面就是后。它一離開，后就會被攻擊。`;
       }
       break;
     }
@@ -96,13 +97,13 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
   const ideas: string[] = [];
 
   if (after.isCheckmate()) {
-    return { ideas: ["Checkmate! The game is over."], openingName: null };
+    return { ideas: ["將死！對局結束。"], openingName: null };
   }
 
   // Castling
   if (mv.isKingsideCastle() || mv.isQueensideCastle()) {
     ideas.push(
-      `Castles ${mv.isKingsideCastle() ? "kingside" : "queenside"}: the king tucks away to safety and the rook comes towards the centre.`,
+      `${mv.isKingsideCastle() ? "短易位" : "長易位"}：王走到安全的地方，車也往中心靠近。`,
     );
   }
 
@@ -111,25 +112,25 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     const cap = NAME[mv.captured];
     const defended = after.attackers(mv.to, them).length > 0;
     if (prevMove?.captured && prevMove.to === mv.to) {
-      ideas.push(`Recaptures on ${mv.to}, winning the material back.`);
+      ideas.push(`在 ${mv.to} 吃回來，把子力拿回來。`);
     } else if (mv.isEnPassant()) {
-      ideas.push(`Captures the pawn en passant: a special pawn capture that's only allowed right after the pawn moved two squares.`);
+      ideas.push(`吃過路兵：對方的兵剛走兩格時，才能用這種特殊的吃法。`);
     } else if (!defended) {
-      ideas.push(`Wins the ${cap} on ${mv.to}. Nothing can take back.`);
+      ideas.push(`吃掉 ${mv.to} 的${cap}，對方沒有子可以吃回來。`);
     } else if (VALUE[mv.piece] > VALUE[mv.captured]) {
       ideas.push(
-        `Takes the ${cap} on ${mv.to} even though the ${piece} can be captured back. That gives up material, so it's a sacrifice with a follow-up in mind.`,
+        `用${piece}吃 ${mv.to} 的${cap}，雖然會被吃回來。這是棄子，要靠後續的走法得到補償。`,
       );
     } else if (VALUE[mv.piece] === VALUE[mv.captured]) {
-      ideas.push(`Trades on ${mv.to}: ${piece} for ${cap}.`);
+      ideas.push(`在 ${mv.to} 兌換：用${piece}換${cap}。`);
     } else {
-      ideas.push(`Captures the ${cap} on ${mv.to} with a cheaper piece, coming out ahead even if it's taken back.`);
+      ideas.push(`用價值較低的${piece}吃掉 ${mv.to} 的${cap}，就算被吃回來也划算。`);
     }
   }
-  if (mv.isPromotion()) ideas.push(`Promotes the pawn to a ${NAME[mv.promotion ?? "q"]}.`);
+  if (mv.isPromotion()) ideas.push(`兵升變成${NAME[mv.promotion ?? "q"]}。`);
 
   // Check
-  if (after.isCheck()) ideas.push(`Gives check, so ${sideName(them)} must deal with the king before anything else.`);
+  if (after.isCheck()) ideas.push(`將軍，${sideName(them)}必須先處理王的安全。`);
 
   // Attacks on enemy pieces from the moved piece
   const targets: { sq: Square; type: PieceSymbol; why: string }[] = [];
@@ -138,20 +139,20 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     if (!after.attackers(t.sq, me).includes(mv.to)) continue;
     if (before.attackers(t.sq, me).includes(mv.from) && mv.piece !== "p") continue; // already attacked it
     const defended = after.attackers(t.sq, them).length > 0;
-    if (VALUE[t.type] > VALUE[mv.piece]) targets.push({ sq: t.sq, type: t.type, why: "worth more than the attacker" });
-    else if (!defended) targets.push({ sq: t.sq, type: t.type, why: "not defended" });
+    if (VALUE[t.type] > VALUE[mv.piece]) targets.push({ sq: t.sq, type: t.type, why: "它的價值比攻擊它的子更高" });
+    else if (!defended) targets.push({ sq: t.sq, type: t.type, why: "它沒有子保護" });
   }
   if (targets.length >= 2) {
     targets.sort((a, b) => VALUE[b.type] - VALUE[a.type]);
     ideas.push(
-      `Attacks two targets at once (a fork): ${list(targets.map((t) => `the ${NAME[t.type]} on ${t.sq}`))}.`,
+      `同時攻擊多個目標（捉雙）：${list(targets.map((t) => `${t.sq} 的${NAME[t.type]}`))}。`,
     );
   } else if (targets.length === 1) {
     const t = targets[0];
     ideas.push(
       mv.piece === "p"
-        ? `Attacks the ${NAME[t.type]} on ${t.sq} with a pawn, so it has to move away.`
-        : `Attacks the ${NAME[t.type]} on ${t.sq}, which is ${t.why}.`,
+        ? `用兵攻擊 ${t.sq} 的${NAME[t.type]}，逼它離開。`
+        : `攻擊 ${t.sq} 的${NAME[t.type]}，${t.why}。`,
     );
   }
 
@@ -166,7 +167,7 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
   ) {
     const defenders = after.attackers(weak, them);
     if (defenders.length === 1 && after.get(defenders[0])?.type === "k") {
-      ideas.push(`Aims at the ${weak} pawn, which only the king defends. It's a classic weak spot early in the game.`);
+      ideas.push(`瞄準 ${weak} 兵。它只有王在保護，是開局常見的弱點。`);
     }
   }
 
@@ -182,7 +183,7 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     const wasDefended = withTurn(before.fen(), them)?.attackers(mv.from, me).length ?? 0;
     const threatened = !wasDefended || attackers.some((a) => VALUE[a] < VALUE[mv.piece]);
     if (threatened && after.attackers(mv.to, them).length === 0) {
-      ideas.push(`Moves the ${piece} out of danger: it was being attacked on ${mv.from}.`);
+      ideas.push(`${piece}離開危險：它在 ${mv.from} 正受到攻擊。`);
     }
   }
 
@@ -192,7 +193,7 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     if (after.attackers(own.sq, them).length === 0) continue;
     const nowDefenders = after.attackers(own.sq, me);
     if (nowDefenders.includes(mv.to) && before.attackers(own.sq, me).length === 0) {
-      ideas.push(`Defends the ${NAME[own.type]} on ${own.sq}, which was under attack.`);
+      ideas.push(`保護 ${own.sq} 受到攻擊的${NAME[own.type]}。`);
       break;
     }
   }
@@ -200,16 +201,16 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
   // Opening principles
   const homeRank = me === "w" ? "1" : "8";
   if ((mv.piece === "n" || mv.piece === "b") && mv.from[1] === homeRank && !mv.captured) {
-    ideas.push(`Develops the ${piece}: gets it off the back rank and into the game.`);
+    ideas.push(`出子：讓${piece}離開底線，投入戰鬥。`);
   }
   if (mv.piece === "p" && !mv.captured && CENTRE.includes(mv.to)) {
-    ideas.push(`Puts a pawn in the centre, grabbing space and giving the pieces room to come out.`);
+    ideas.push(`用兵佔領中心，爭取空間，也方便其他子出動。`);
   } else if (mv.piece === "p" && !mv.captured && ["c4", "c5", "f4", "f5"].includes(mv.to)) {
-    ideas.push(`Pushes the ${mv.to[0]}-pawn to fight for the centre from the side.`);
+    ideas.push(`推進 ${mv.to[0]} 兵，從側面爭奪中心。`);
   }
   const controls = CENTRE.filter((sq) => sq !== mv.to && after.attackers(sq, me).includes(mv.to));
   if (controls.length && mv.piece !== "p" && mv.piece !== "k") {
-    ideas.push(`From ${mv.to} the ${piece} controls ${list(controls)} in the centre.`);
+    ideas.push(`${piece}在 ${mv.to} 控制中心的 ${list(controls)}。`);
   }
 
   // Supporting own centre pawns
@@ -223,7 +224,7 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
         after.attackers(sq, me).includes(mv.to)
       );
     });
-    if (supported.length) ideas.push(`Supports the pawn on ${list(supported)}, making the centre more solid.`);
+    if (supported.length) ideas.push(`支援 ${list(supported)} 的兵，讓中心更穩固。`);
   }
 
   // Opening lines for other pieces (e.g. a pawn move that frees a bishop)
@@ -233,13 +234,13 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     const freed = pieceSquares(after, me)
       .filter((p) => (p.type === "b" || p.type === "q") && p.sq !== mv.to)
       .filter((p) => mobility(afterMe, p.sq) - mobility(beforeMe, p.sq) >= 2)
-      .map((p) => `the ${NAME[p.type]} on ${p.sq}`);
-    if (freed.length) ideas.push(`Opens a path for ${list(freed)}.`);
+      .map((p) => `${p.sq} 的${NAME[p.type]}`);
+    if (freed.length) ideas.push(`幫 ${list(freed)}打開線路。`);
   }
 
   // Fianchetto
   if (mv.piece === "b" && ["g2", "b2", "g7", "b7"].includes(mv.to) && mv.from[1] === homeRank) {
-    ideas.push(`Fianchettoes the bishop: from ${mv.to} it aims down the long diagonal at the centre.`);
+    ideas.push(`側翼出象：象在 ${mv.to} 沿著長斜線瞄準中心。`);
   }
 
   // Preparing to castle
@@ -250,23 +251,23 @@ export function coachMove(moves: string[], ply: number, openings?: Record<string
     const rights = after.fen().split(" ")[2];
     const hasRight = rights.includes(me === "w" ? "K" : "k");
     if (hasRight && kingsideClear(after) && !kingsideClear(before)) {
-      ideas.push(`Clears the way to castle kingside soon.`);
+      ideas.push(`清出位置，準備短易位。`);
     }
   }
 
   // Warnings
   if (mv.piece === "q" && !mv.captured && ply < 10 && !after.isCheck()) {
-    ideas.push(`Brings the queen out early. She's active, but the opponent may gain time by attacking her.`);
+    ideas.push(`提早出后。后雖然很活躍，但對方可能會攻擊它來爭取時間。`);
   }
   if (mv.piece === "k" && !mv.isKingsideCastle() && !mv.isQueensideCastle() && ply < 30) {
-    ideas.push(`Moves the king, which gives up the right to castle.`);
+    ideas.push(`走動王，之後就不能再易位了。`);
   }
 
   if (!ideas.length) {
     ideas.push(
       mv.piece === "p"
-        ? `A pawn move that gains space and changes which squares each side controls.`
-        : `Improves the ${piece}, moving it to a more useful square.`,
+        ? `用兵爭取空間，也改變雙方控制的格子。`
+        : `調整${piece}的位置，讓它發揮更大的作用。`,
     );
   }
 

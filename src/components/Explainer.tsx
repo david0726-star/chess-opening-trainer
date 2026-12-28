@@ -27,7 +27,7 @@ export default function Explainer({ line, ply }: Props) {
 
   return (
     <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-3 flex flex-col gap-2 text-sm">
-      <p className="font-semibold text-emerald-400">Why {label}?</p>
+      <p className="font-semibold text-emerald-400">為什麼走 {label}？</p>
       <ul className="flex flex-col gap-1.5 text-zinc-200">
         {coaching.ideas.map((idea, i) => (
           <li key={i} className="flex gap-2">
@@ -38,12 +38,12 @@ export default function Explainer({ line, ply }: Props) {
       </ul>
       {coaching.openingName && (
         <p className="text-zinc-400">
-          📖 This is the <b className="text-zinc-200">{coaching.openingName}</b>.
+          📖 開局名稱：<b className="text-zinc-200">{coaching.openingName}</b>
         </p>
       )}
       {note && (
         <p className="border-t border-zinc-800 pt-2">
-          <span className="text-zinc-500">Note: </span>
+          <span className="text-zinc-500">筆記：</span>
           {note}
         </p>
       )}
