@@ -180,14 +180,16 @@ export default function OpeningScreen({ opening, onStudy, onPractice, onOpponent
         })}
       </div>
 
-      <button
-        onClick={() => {
-          if (confirm("Remove this opening and its progress?")) onDelete();
-        }}
-        className="self-start text-sm text-rose-400 hover:text-rose-300 mt-4"
-      >
-        Remove from library
-      </button>
+      {!opening.builtIn && (
+        <button
+          onClick={() => {
+            if (confirm("Remove this opening and its progress?")) onDelete();
+          }}
+          className="self-start text-sm text-rose-400 hover:text-rose-300 mt-4"
+        >
+          Remove from library
+        </button>
+      )}
     </div>
   );
 }

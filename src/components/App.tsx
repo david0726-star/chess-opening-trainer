@@ -10,6 +10,7 @@ import {
 } from "firebase/auth";
 import { useCallback, useEffect, useState } from "react";
 import { auth, firebaseConfigured } from "@/lib/firebase";
+import { builtInLesson } from "@/lib/series";
 import { deleteOpening, listOpenings } from "@/lib/store";
 import type { LineProgress, SavedOpening } from "@/lib/types";
 import AddScreen from "./AddScreen";
@@ -188,7 +189,9 @@ function Main({ user }: { user: User }) {
         onOpponent={() => setView({ name: "opponent", videoId: current.videoId })}
         onDelete={async () => {
           await deleteOpening(user.uid, current.videoId);
-          setOpenings((list) => (list ?? []).filter((x) => x.videoId !== current.videoId));
+          // Removing your own copy of a built-in lesson brings the built-in one back.
+          const lesson = builtInLesson(current.videoId);
+          setOpenings((list) => [...(list ?? []).filter((x) => x.videoId !== current.videoId), ...(lesson ? [lesson] : [])]);
           setView({ name: "library" });
         }}
       />

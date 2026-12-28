@@ -34,6 +34,8 @@ export type LineProgress = {
 export type SavedOpening = OpeningData & {
   savedAt: number;
   progress: Record<string, LineProgress>;
+  /** A lesson that comes with the app (see lib/series.ts). Never stored. */
+  builtIn?: true;
 };
 
 export const emptyProgress = (): LineProgress => ({
