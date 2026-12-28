@@ -18,6 +18,8 @@ export type OpeningData = {
   videoId: string;
   title: string;
   openingName: string;
+  /** Library heading this opening is listed under, e.g. "French Defense". */
+  category?: string;
   lines: OpeningLine[];
 };
 

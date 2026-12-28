@@ -3,6 +3,7 @@ import type { User } from "firebase/auth";
 import { Chess } from "chess.js";
 import { useRef, useState } from "react";
 import { detectOpening } from "@/lib/coach";
+import { parseNotes } from "@/lib/notes";
 import { formatMoves } from "@/lib/progress";
 import { useOpenings } from "@/lib/useOpenings";
 import { saveOpening } from "@/lib/store";
@@ -24,7 +25,9 @@ export default function AddScreen({ user, existingIds, onSaved, onBack }: Props)
   const [video, setVideo] = useState<{ id: string; title: string } | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   // Lines handed to the board editor ("Fix by hand"); null while the app is reading the video.
-  const [byHand, setByHand] = useState<{ name: string; lines: OpeningLine[] } | null>(null);
+  const [byHand, setByHand] = useState<{ name: string; lines: OpeningLine[]; category?: string } | null>(null);
+  const [notesText, setNotesText] = useState("");
+  const [notesError, setNotesError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -38,6 +41,17 @@ export default function AddScreen({ user, existingIds, onSaved, onBack }: Props)
     } catch {
       setSaveError("Couldn't save. Check your connection and try again.");
       setSaving(false);
+    }
+  }
+
+  function importNotes(text: string) {
+    try {
+      const notes = parseNotes(text);
+      setNotesError(null);
+      setVideo({ id: notes.videoId, title: notes.title });
+      setByHand({ name: notes.openingName, lines: notes.lines, category: notes.category });
+    } catch (e) {
+      setNotesError((e as Error).message);
     }
   }
 
@@ -93,6 +107,36 @@ export default function AddScreen({ user, existingIds, onSaved, onBack }: Props)
           The app reads the video and finds each variation for you. It uses the YouTuber&apos;s Lichess study or move
           list if the description has one, otherwise what the narrator says.
         </p>
+        <div className="flex flex-col gap-3 border-t border-zinc-800 pt-5">
+          <h2 className="font-semibold">Import notes</h2>
+          <p className="text-sm text-zinc-400">Have a notes file made from a video&apos;s sound track? Choose it or paste it here.</p>
+          <input
+            type="file"
+            accept=".json,application/json"
+            aria-label="Choose a notes file"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) importNotes(await file.text());
+            }}
+            className="text-sm text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:px-4 file:py-2 file:text-white"
+          />
+          <textarea
+            value={notesText}
+            onChange={(e) => setNotesText(e.target.value)}
+            placeholder="Or paste the notes"
+            rows={3}
+            className="rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 outline-none focus:border-emerald-500"
+          />
+          <button
+            onClick={() => importNotes(notesText)}
+            disabled={!notesText.trim()}
+            className="rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 py-3 font-semibold"
+          >
+            Check notes
+          </button>
+          {notesError && <p className="text-sm text-rose-400">{notesError}</p>}
+        </div>
       </div>
     );
   }
@@ -115,6 +159,7 @@ export default function AddScreen({ user, existingIds, onSaved, onBack }: Props)
       user={user}
       video={video}
       initialName={byHand.name}
+      initialCategory={byHand.category ?? ""}
       initialLines={byHand.lines}
       replacing={existingIds.includes(video.id)}
       onSaved={onSaved}
@@ -127,6 +172,7 @@ function LineBuilder({
   user,
   video,
   initialName,
+  initialCategory,
   initialLines,
   replacing,
   onSaved,
@@ -135,12 +181,14 @@ function LineBuilder({
   user: User;
   video: { id: string; title: string };
   initialName: string;
+  initialCategory: string;
   initialLines: OpeningLine[];
   replacing: boolean;
   onSaved: (opening: SavedOpening) => void;
   onBack: () => void;
 }) {
   const [openingName, setOpeningName] = useState(initialName);
+  const [category, setCategory] = useState(initialCategory);
   const [lines, setLines] = useState<OpeningLine[]>(initialLines);
   const [side, setSide] = useState<Side>(initialLines[0]?.side ?? "white");
   const [lineName, setLineName] = useState(initialLines.length ? `Variation ${initialLines.length}` : "Main line");
@@ -208,6 +256,7 @@ function LineBuilder({
           title: video.title,
           openingName: openingName.trim() || "My opening",
           lines,
+          ...(category.trim() ? { category: category.trim() } : {}),
         }),
       );
     } catch {
@@ -249,6 +298,16 @@ function LineBuilder({
             📖 Recognised: {detected}. Tap to use this name.
           </button>
         )}
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm text-zinc-400">
+        Category (optional)
+        <input
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          placeholder="e.g. French Defense"
+          className="rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-2 text-base text-white outline-none focus:border-emerald-500"
+        />
       </label>
 
       <div className="rounded-xl border border-zinc-800 p-3 flex flex-col gap-3">

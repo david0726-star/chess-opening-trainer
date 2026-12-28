@@ -11,6 +11,17 @@ type Props = {
   onBrowse: () => void;
 };
 
+/** Groups openings under their category. Ones named after a category ("French Defense: Winawer") join it. */
+function groupByCategory(openings: SavedOpening[]): { category: string | null; openings: SavedOpening[] }[] {
+  const key = (s: string) => s.trim().toLowerCase();
+  const groups = new Map<string, { category: string | null; openings: SavedOpening[] }>();
+  for (const o of openings) if (o.category && !groups.has(key(o.category))) groups.set(key(o.category), { category: o.category, openings: [] });
+  const other: SavedOpening[] = [];
+  for (const o of openings) (groups.get(key(o.category ?? o.openingName.split(":")[0]))?.openings ?? other).push(o);
+  const named = [...groups.values()].sort((a, b) => a.category!.localeCompare(b.category!));
+  return other.length ? [...named, { category: named.length ? "Other openings" : null, openings: other }] : named;
+}
+
 export default function LibraryScreen({ openings, onOpen, onAdd, onBrowse }: Props) {
   return (
     <div className="flex flex-col gap-5">
@@ -39,8 +50,11 @@ export default function LibraryScreen({ openings, onOpen, onAdd, onBrowse }: Pro
           </div>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {openings.map((o) => {
+        groupByCategory(openings).map((group) => (
+        <section key={group.category ?? "all"} className="flex flex-col gap-3">
+          {group.category && <h2 className="font-semibold text-zinc-300">{group.category}</h2>}
+          <div className="grid gap-3 sm:grid-cols-2">
+          {group.openings.map((o) => {
             const pct = openingMastery(o);
             return (
               <button
@@ -69,7 +83,9 @@ export default function LibraryScreen({ openings, onOpen, onAdd, onBrowse }: Pro
               </button>
             );
           })}
-        </div>
+          </div>
+        </section>
+        ))
       )}
     </div>
   );
