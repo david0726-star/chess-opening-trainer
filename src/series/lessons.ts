@@ -1,5 +1,6 @@
 // Written by chess-video-notes/add-to-series.mjs, in lesson order (see index.json).
 import l0 from "./jyHqqaxcTLQ.json";
 import l1 from "./Un8iqpE2Ri8.json";
+import l2 from "./ehqChfO5o00.json";
 
-export const lessons = [l0, l1];
+export const lessons = [l0, l1, l2];
